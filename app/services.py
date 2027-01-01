@@ -1,13 +1,17 @@
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from functools import wraps
 
 from app.repository import GymData, from_json, to_json
-from models.admin import Admin, hash_password
+from models.admin import Admin, hash_password, normalize_username
 from models.attendance import Attendance
 from models.member import Member
 from models.payment import Payment
 from models.plan import MembershipPlan
 from models.trainer import Trainer
+
+
+DEMO_USERNAME = "admin"
+DEMO_PASSWORD = "admin123"
 
 
 class NotFoundError(Exception):
@@ -91,6 +95,41 @@ class GymService:
 
     def get_admin(self, admin_id):
         return self.data.admins.get(admin_id)
+
+    def list_admins(self):
+        return sorted(self.data.admins.values(), key=lambda a: a.username)
+
+    @_mutation
+    def create_admin(self, name, phone, username, password):
+        username = normalize_username(username)
+        if any(a.username == username for a in self.data.admins.values()):
+            raise ConflictError(f"Username '{username}' is already taken.")
+        admin = Admin(self.data.next_id("admin"), name, phone, username, hash_password(password))
+        self.data.admins[admin.person_id] = admin
+        return admin
+
+    @_mutation
+    def change_password(self, admin_id, current_password, new_password, confirm_password):
+        admin = self._get(self.data.admins, admin_id, "Admin")
+        if not admin.check_password(current_password):
+            raise ValueError("Current password is incorrect.")
+        if new_password != confirm_password:
+            raise ValueError("New passwords do not match.")
+        if new_password == current_password:
+            raise ValueError("New password must be different from the current one.")
+        if new_password == DEMO_PASSWORD:
+            raise ValueError("Choose a password other than the demo password.")
+        admin.set_password(new_password)
+        return admin
+
+    @_mutation
+    def delete_admin(self, admin_id, acting_admin_id):
+        self._get(self.data.admins, admin_id, "Admin")
+        if admin_id == acting_admin_id:
+            raise ConflictError("You cannot remove your own account.")
+        if len(self.data.admins) <= 1:
+            raise ConflictError("At least one admin account must remain.")
+        del self.data.admins[admin_id]
 
     # ---------- plans ----------
     def list_plans(self):
@@ -304,11 +343,36 @@ class GymService:
             "revenue_month": sum(p.amount for p in month_paid),
             "checkins_today": sum(1 for a in self.data.attendance.values() if a.day == today),
             "in_gym_now": sum(1 for a in self.data.attendance.values() if a.day == today and a.is_open),
+            "plan_mix": self._plan_mix(active),
         }
+
+    def _plan_mix(self, active):
+        counts = {}
+        for member in active:
+            name = member.plan.plan_name if member.plan else "No plan"
+            counts[name] = counts.get(name, 0) + 1
+        total = len(active) or 1
+        return [
+            {"name": name, "count": count, "percent": round(count * 100 / total)}
+            for name, count in sorted(counts.items(), key=lambda item: -item[1])
+        ]
+
+    def weekly_checkins(self):
+        today = self.today()
+        days = [today - timedelta(days=offset) for offset in range(6, -1, -1)]
+        counts = {day: 0 for day in days}
+        for record in self.data.attendance.values():
+            if record.day in counts:
+                counts[record.day] += 1
+        peak = max(counts.values()) or 1
+        return [
+            {"day": day, "count": counts[day], "percent": round(counts[day] * 100 / peak)}
+            for day in days
+        ]
 
 
 def _seed(data, today):
-    admin = Admin(data.next_id("admin"), "Gym Admin", "0300-0000000", "admin", hash_password("admin123"))
+    admin = Admin(data.next_id("admin"), "Gym Admin", "0300-0000000", DEMO_USERNAME, hash_password(DEMO_PASSWORD))
     data.admins[admin.person_id] = admin
 
     plans = []
@@ -345,3 +409,14 @@ def _seed(data, today):
         status = "pending" if name == "Bilal Ahmed" else "paid"
         payment = Payment(data.next_id("payment"), member.person_id, plan.fee, start, status, "cash")
         data.payments[payment.payment_id] = payment
+
+    # A week of past visits so the dashboard chart has history.
+    visit_pattern = (("M-1", "M-2", "M-5"), ("M-1", "M-3"), ("M-2", "M-5", "M-3", "M-1"), ("M-5",),
+                     ("M-1", "M-2", "M-3"), ("M-2", "M-5"))
+    for offset, member_ids in zip(range(6, 0, -1), visit_pattern):
+        day = today - timedelta(days=offset)
+        for slot, member_id in enumerate(member_ids):
+            start = time(6 + slot * 2, 15 * (slot % 4))
+            end = time(start.hour + 1, start.minute + 10)
+            record = Attendance(data.next_id("attendance"), member_id, day, start, end)
+            data.attendance[record.attendance_id] = record

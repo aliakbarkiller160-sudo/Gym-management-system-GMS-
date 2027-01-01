@@ -1,15 +1,24 @@
 import hashlib
 import hmac
+import re
 import secrets
 
 from models.person import Person
 
 _ITERATIONS = 200_000
+_USERNAME_RE = re.compile(r"^[a-z0-9_.-]{3,30}$")
+
+
+def normalize_username(username):
+    username = (username or "").strip().lower()
+    if not _USERNAME_RE.match(username):
+        raise ValueError("Username must be 3-30 characters: letters, numbers, dot, dash or underscore.")
+    return username
 
 
 def hash_password(password):
-    if not password or len(password) < 6:
-        raise ValueError("Password must be at least 6 characters.")
+    if not password or len(password) < 8:
+        raise ValueError("Password must be at least 8 characters.")
     salt = secrets.token_hex(16)
     digest = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), _ITERATIONS)
     return f"pbkdf2_sha256${_ITERATIONS}${salt}${digest.hex()}"
@@ -20,7 +29,7 @@ class Admin(Person):
 
     def __init__(self, person_id, name, phone, username, password_hash):
         super().__init__(person_id, name, phone)
-        self._username = username.strip().lower()
+        self._username = normalize_username(username)
         self._password_hash = password_hash
 
     @property

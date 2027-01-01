@@ -7,7 +7,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app import api, config, web
 from app.repository import JsonFileRepository
-from app.security import LoginRequired
+from app.security import LoginRequired, LoginThrottle
 from app.services import ConflictError, GymService, NotFoundError
 from app.templating import templates
 
@@ -17,13 +17,14 @@ def _is_api(request):
 
 
 def create_app(repo=None, clock=None, secret_key=None):
-    app = FastAPI(title="Gym Management System", version="0.1.0")
+    app = FastAPI(title="Gym Management System", version="0.2.0")
     kwargs = {"clock": clock} if clock else {}
     app.state.service = GymService(repo or JsonFileRepository(config.DATA_FILE), **kwargs)
+    app.state.login_throttle = LoginThrottle()
 
     app.add_middleware(
         SessionMiddleware,
-        secret_key=secret_key or config.SECRET_KEY,
+        secret_key=secret_key or config.load_secret_key(),
         same_site="lax",
         https_only=config.HTTPS_ONLY,
         max_age=60 * 60 * 12,
@@ -42,11 +43,11 @@ def create_app(repo=None, clock=None, secret_key=None):
     async def _login_required(request: Request, exc):
         return RedirectResponse(f"/login?next={request.url.path}", status_code=303)
 
-    def _error(request, status, message):
+    def _error(request, status, message, headers=None):
         if _is_api(request):
-            return JSONResponse({"detail": message}, status_code=status)
+            return JSONResponse({"detail": message}, status_code=status, headers=headers)
         return templates.TemplateResponse(
-            request, "error.html", {"status": status, "message": message}, status_code=status
+            request, "error.html", {"status": status, "message": message}, status_code=status, headers=headers
         )
 
     @app.exception_handler(NotFoundError)
@@ -65,7 +66,7 @@ def create_app(repo=None, clock=None, secret_key=None):
     async def _http(request: Request, exc):
         if exc.status_code == 404 and not _is_api(request):
             return _error(request, 404, "Page not found.")
-        return _error(request, exc.status_code, exc.detail)
+        return _error(request, exc.status_code, exc.detail, getattr(exc, "headers", None))
 
     @app.exception_handler(RequestValidationError)
     async def _validation(request: Request, exc):

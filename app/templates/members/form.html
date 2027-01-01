@@ -1,54 +1,77 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf, field, method_select with context %}
+{% from "_macros.html" import csrf, icon, field, method_select, alert with context %}
 {% block title %}{{ "Edit " ~ member.name if member else "New member" }}{% endblock %}
+{% block breadcrumb %}
+<a href="{{ '/members/' ~ member.person_id if member else '/members' }}" class="mb-2 inline-flex items-center gap-1 text-sm text-zinc-500 hover:text-zinc-900">
+  <span class="rotate-180">{{ icon("arrow", "h-3.5 w-3.5") }}</span> {{ member.name if member else "Members" }}
+</a>
+{% endblock %}
 {% block content %}
-<form method="post" class="card max-w-2xl space-y-5 p-6">
+<form method="post" class="grid max-w-5xl gap-6 lg:grid-cols-3">
   {{ csrf() }}
-  {% if error %}
-  <p class="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-200" role="alert">{{ error }}</p>
-  {% endif %}
-  <div class="grid gap-4 sm:grid-cols-2">
-    {{ field("Full name", "name", values.name, attrs='maxlength="80" autofocus') }}
-    {{ field("Phone", "phone", values.phone, type="tel", placeholder="0300-1234567") }}
+  <div class="space-y-6 lg:col-span-2">
+    {% if error %}{{ alert(error) }}{% endif %}
+    <section class="card">
+      <div class="card-head"><div><h2 class="section-title">Personal details</h2><p class="text-xs text-zinc-500">Phone numbers must be unique.</p></div></div>
+      <div class="card-body grid gap-5 sm:grid-cols-2">
+        {{ field("Full name", "name", values.name, attrs='maxlength="80" autofocus autocomplete="off"') }}
+        {{ field("Phone", "phone", values.phone, type="tel", placeholder="0300-1234567", attrs='autocomplete="off"') }}
+        <label class="block sm:col-span-2">
+          <span class="label">Trainer <span class="font-normal text-zinc-400">(optional)</span></span>
+          <select name="trainer_id" class="input">
+            <option value="">No trainer</option>
+            {% for t in trainers %}
+            <option value="{{ t.person_id }}" {% if values.trainer_id == t.person_id %}selected{% endif %}>{{ t.name }} · {{ t.specialization }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+    </section>
+
+    {% if not member %}
+    <section class="card">
+      <div class="card-head"><div><h2 class="section-title">Membership plan</h2><p class="text-xs text-zinc-500">The membership starts today.</p></div></div>
+      <div class="card-body">
+        {% if plans %}
+        <div class="grid gap-3 sm:grid-cols-3">
+          {% for p in plans %}
+          <label class="relative cursor-pointer">
+            <input type="radio" name="plan_id" value="{{ p.plan_id }}" class="peer sr-only" required
+                   {% if values.plan_id == p.plan_id or (not values.plan_id and loop.first) %}checked{% endif %}>
+            <div class="h-full rounded-xl border border-zinc-200 p-4 transition peer-checked:border-volt-500 peer-checked:bg-volt-50 peer-checked:ring-4 peer-checked:ring-volt-400/20 peer-focus-visible:ring-4 peer-focus-visible:ring-volt-400/40 hover:border-zinc-300">
+              <p class="text-sm font-semibold text-zinc-900">{{ p.plan_name }}</p>
+              <p class="font-display mt-2 text-xl font-semibold text-zinc-900 tabular-nums">{{ p.fee|money }}</p>
+              <p class="text-xs text-zinc-500">{{ p.duration_months }} month{{ '' if p.duration_months == 1 else 's' }}</p>
+            </div>
+            <span class="absolute top-3 right-3 hidden h-5 w-5 place-items-center rounded-full bg-volt-400 text-ink-950 peer-checked:grid">{{ icon("check", "h-3.5 w-3.5") }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        {% else %}
+        {{ alert("Create a plan first on the Plans page.", "warn") }}
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
   </div>
 
-  {% if not member %}
-  <label class="block">
-    <span class="mb-1 block text-sm font-medium text-slate-700">Membership plan</span>
-    <select name="plan_id" required class="input">
-      <option value="">Choose a plan</option>
-      {% for p in plans %}
-      <option value="{{ p.plan_id }}" {% if values.plan_id == p.plan_id %}selected{% endif %}>{{ p }}</option>
-      {% endfor %}
-    </select>
-    {% if not plans %}<span class="mt-1 block text-xs text-rose-600">Create a plan first on the <a href="/plans" class="underline">Plans</a> page.</span>{% endif %}
-  </label>
-  {% endif %}
-
-  <label class="block">
-    <span class="mb-1 block text-sm font-medium text-slate-700">Trainer (optional)</span>
-    <select name="trainer_id" class="input">
-      <option value="">No trainer</option>
-      {% for t in trainers %}
-      <option value="{{ t.person_id }}" {% if values.trainer_id == t.person_id %}selected{% endif %}>{{ t.name }} · {{ t.specialization }}</option>
-      {% endfor %}
-    </select>
-  </label>
-
-  {% if not member %}
-  <div class="flex flex-wrap items-center gap-4 rounded-lg bg-slate-50 p-4">
-    <label class="flex items-center gap-2 text-sm">
-      <input type="checkbox" name="paid" value="1" class="h-4 w-4 rounded border-slate-300 text-emerald-600" {% if values.paid is not defined or values.paid %}checked{% endif %}>
-      First fee paid now
-    </label>
-    <div class="w-36">{{ method_select(values.method or "cash") }}</div>
-    <span class="text-xs text-slate-500">Unticked records the fee as pending.</span>
-  </div>
-  {% endif %}
-
-  <div class="flex gap-2">
-    <button class="btn-primary">{{ "Save changes" if member else "Register member" }}</button>
-    <a href="{{ '/members/' ~ member.person_id if member else '/members' }}" class="btn-secondary">Cancel</a>
-  </div>
+  <aside class="space-y-6">
+    {% if not member %}
+    <section class="card">
+      <div class="card-head"><h2 class="section-title">First payment</h2></div>
+      <div class="card-body space-y-4">
+        <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-zinc-200 p-3 hover:bg-zinc-50">
+          <input type="checkbox" name="paid" value="1" class="checkbox" {% if values.paid is not defined or values.paid %}checked{% endif %}>
+          <span class="text-sm"><span class="font-medium text-zinc-900">Paid now</span><br><span class="text-xs text-zinc-500">Untick to record the fee as pending.</span></span>
+        </label>
+        <label class="block"><span class="label">Method</span>{{ method_select(values.method or "cash") }}</label>
+      </div>
+    </section>
+    {% endif %}
+    <div class="flex flex-col gap-2">
+      <button class="btn-primary h-11 w-full">{{ "Save changes" if member else "Register member" }}</button>
+      <a href="{{ '/members/' ~ member.person_id if member else '/members' }}" class="btn-secondary w-full">Cancel</a>
+    </div>
+  </aside>
 </form>
 {% endblock %}

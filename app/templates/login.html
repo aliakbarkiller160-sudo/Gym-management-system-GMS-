@@ -1,30 +1,70 @@
-{% from "_macros.html" import csrf, field with context %}
+{% from "_macros.html" import csrf, icon, alert with context %}
 <!doctype html>
-<html lang="en" class="h-full bg-slate-900">
+<html lang="en" class="h-full">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Log in · Gym Management System</title>
-  <link rel="icon" href="{{ url_for('static', path='favicon.svg') }}" type="image/svg+xml">
-  <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
+  {% include "_head.html" %}
+  <title>Log in · Gym Manager</title>
 </head>
-<body class="grid h-full place-items-center px-4 antialiased">
-  <div class="w-full max-w-sm">
-    <div class="mb-6 text-center">
-      <span class="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-emerald-500 text-xl font-bold text-slate-900">G</span>
-      <h1 class="mt-4 text-2xl font-semibold text-white">Gym Management System</h1>
-      <p class="mt-1 text-sm text-slate-400">Sign in to manage members, payments and attendance.</p>
+<body class="h-full bg-white antialiased">
+<div class="grid min-h-full lg:grid-cols-2">
+  <section class="relative hidden overflow-hidden bg-ink-950 lg:flex lg:flex-col lg:justify-between lg:p-12">
+    <div class="bg-grid absolute inset-0 [mask-image:radial-gradient(ellipse_at_top_left,black_30%,transparent_75%)]"></div>
+    <div class="absolute -top-32 -left-24 h-96 w-96 rounded-full bg-volt-400/20 blur-3xl"></div>
+    <div class="absolute -right-24 bottom-0 h-80 w-80 rounded-full bg-volt-500/10 blur-3xl"></div>
+
+    <a href="/" class="relative flex items-center gap-2.5">
+      {% include "_logo.html" %}
+      <span class="font-display text-lg font-semibold text-white">Gym<span class="text-volt-400">Manager</span></span>
+    </a>
+
+    <div class="relative max-w-md">
+      <p class="eyebrow text-volt-400">Front desk, sorted</p>
+      <h2 class="font-display mt-4 text-5xl leading-[1.05] font-semibold text-white">Run your gym.<br><span class="text-zinc-500">Not spreadsheets.</span></h2>
+      <p class="mt-5 text-[15px] leading-relaxed text-zinc-400">Members, renewals, dues and check-ins in one place. Expired memberships are blocked at the door automatically.</p>
+      <ul class="mt-8 grid grid-cols-2 gap-3 text-sm">
+        {% for ic, text in [("users", "Member records"), ("card", "Fee tracking"), ("check", "Daily check-in"), ("layers", "Flexible plans")] %}
+        <li class="flex items-center gap-2.5 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2.5 text-zinc-300">
+          <span class="text-volt-400">{{ icon(ic, "h-[18px] w-[18px]") }}</span>{{ text }}
+        </li>
+        {% endfor %}
+      </ul>
     </div>
-    <form method="post" action="/login" class="card space-y-4 p-6">
-      {{ csrf() }}
-      <input type="hidden" name="next" value="{{ next }}">
-      {% if error %}
-      <p class="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-200" role="alert">{{ error }}</p>
-      {% endif %}
-      {{ field("Username", "username", username, attrs='autocomplete="username" autofocus') }}
-      {{ field("Password", "password", "", type="password", attrs='autocomplete="current-password"') }}
-      <button class="btn-primary w-full">Log in</button>
-    </form>
-  </div>
+
+    <p class="relative text-xs text-zinc-600">Gym Management System</p>
+  </section>
+
+  <section class="flex items-center justify-center px-6 py-12">
+    <div class="w-full max-w-sm fade-up">
+      <div class="mb-8 flex items-center gap-2.5 lg:hidden">
+        {% include "_logo.html" %}
+        <span class="font-display text-lg font-semibold text-zinc-900">Gym<span class="text-volt-600">Manager</span></span>
+      </div>
+      <h1 class="font-display text-[28px] font-semibold text-zinc-900">Welcome back</h1>
+      <p class="mt-1.5 text-sm text-zinc-500">Sign in to your admin account.</p>
+
+      <form method="post" action="/login" class="mt-8 space-y-5">
+        {{ csrf() }}
+        <input type="hidden" name="next" value="{{ next }}">
+        {% if error %}{{ alert(error) }}{% endif %}
+        <label class="block">
+          <span class="label">Username</span>
+          <div class="relative">
+            <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-zinc-400">{{ icon("user", "h-[18px] w-[18px]") }}</span>
+            <input name="username" value="{{ username or '' }}" required autocomplete="username" autofocus class="input input-icon h-11">
+          </div>
+        </label>
+        <label class="block">
+          <span class="label">Password</span>
+          <div class="relative">
+            <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-zinc-400">{{ icon("lock", "h-[18px] w-[18px]") }}</span>
+            <input type="password" name="password" required autocomplete="current-password" class="input input-icon h-11 pr-16" data-password>
+            <button type="button" class="absolute inset-y-0 right-2 my-auto h-7 cursor-pointer rounded-lg px-2 text-xs font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800" data-reveal>Show</button>
+          </div>
+        </label>
+        <button class="btn-primary h-11 w-full text-[15px]">Sign in {{ icon("arrow", "h-4 w-4") }}</button>
+      </form>
+    </div>
+  </section>
+</div>
 </body>
 </html>

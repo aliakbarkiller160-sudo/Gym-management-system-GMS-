@@ -1,47 +1,77 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf, field, empty with context %}
+{% from "_macros.html" import csrf, icon, field, empty with context %}
 {% block title %}Membership plans{% endblock %}
+{% block subheading %}<p class="mt-1 text-sm text-zinc-500">Pricing offered at the front desk. A plan in use cannot be deleted.</p>{% endblock %}
+{% block actions %}<a href="#new-plan" class="btn-primary">{{ icon("plus", "h-4 w-4") }} New plan</a>{% endblock %}
 {% block content %}
-<div class="grid gap-6 lg:grid-cols-3">
-  <div class="lg:col-span-2">
-    {% if plans %}
-    <div class="space-y-3">
-      {% for p in plans %}
-      <details class="card group">
-        <summary class="flex cursor-pointer list-none items-center justify-between gap-4 p-5">
-          <div>
-            <p class="font-semibold text-slate-900">{{ p.plan_name }}</p>
-            <p class="text-sm text-slate-500">{{ p.duration_months }} month{{ '' if p.duration_months == 1 else 's' }} · {{ counts.get(p.plan_id, 0) }} member(s)</p>
-          </div>
-          <div class="text-right">
-            <p class="text-lg font-semibold text-emerald-600">{{ p.fee|money }}</p>
-            <p class="text-xs text-slate-400 group-open:hidden">Click to edit</p>
-          </div>
-        </summary>
-        <div class="border-t border-slate-100 p-5">
-          <form method="post" action="/plans/{{ p.plan_id }}/edit" class="grid gap-3 sm:grid-cols-4 sm:items-end">
-            {{ csrf() }}
-            <div class="sm:col-span-2">{{ field("Name", "name", p.plan_name) }}</div>
+{% set top = counts.values()|max if counts else 0 %}
+{% if plans %}
+<div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+  {% for p in plans %}
+  {% set used = counts.get(p.plan_id, 0) %}
+  {% set popular = top and used == top %}
+  <article class="relative flex flex-col rounded-2xl p-6 transition duration-200 hover:-translate-y-0.5 {{ 'bg-ink-950 text-white shadow-lift' if popular else 'card hover:shadow-lift' }}">
+    {% if popular %}
+    <div class="absolute -top-20 -right-10 h-48 w-48 rounded-full bg-volt-400/20 blur-3xl"></div>
+    <span class="absolute top-5 right-5 rounded-full bg-volt-400 px-2.5 py-0.5 text-[11px] font-semibold text-ink-950">Most popular</span>
+    {% endif %}
+    <div class="relative flex-1">
+      <p class="eyebrow {{ 'text-volt-400' if popular }}">{{ p.duration_months }} month{{ '' if p.duration_months == 1 else 's' }}</p>
+      <h2 class="font-display mt-2 text-xl font-semibold {{ 'text-white' if popular else 'text-zinc-900' }}">{{ p.plan_name }}</h2>
+      <p class="mt-5 flex items-baseline gap-1.5">
+        <span class="font-display text-4xl font-semibold tabular-nums">{{ p.fee|money }}</span>
+      </p>
+      <p class="mt-1 text-sm {{ 'text-zinc-400' if popular else 'text-zinc-500' }}">{{ (p.fee / p.duration_months)|round|int|money }} per month</p>
+      <ul class="mt-6 space-y-2.5 text-sm {{ 'text-zinc-300' if popular else 'text-zinc-600' }}">
+        <li class="flex items-center gap-2"><span class="{{ 'text-volt-400' if popular else 'text-volt-600' }}">{{ icon("check", "h-4 w-4") }}</span>Full gym access</li>
+        <li class="flex items-center gap-2"><span class="{{ 'text-volt-400' if popular else 'text-volt-600' }}">{{ icon("check", "h-4 w-4") }}</span>Renewals stack on the expiry date</li>
+        <li class="flex items-center gap-2"><span class="{{ 'text-volt-400' if popular else 'text-volt-600' }}">{{ icon("users", "h-4 w-4") }}</span>{{ used }} member{{ '' if used == 1 else 's' }} on this plan</li>
+      </ul>
+    </div>
+
+    <details class="relative mt-6 border-t pt-4 {{ 'border-white/10' if popular else 'border-zinc-100' }}">
+      <summary class="flex cursor-pointer list-none items-center justify-between text-sm font-medium {{ 'text-zinc-300 hover:text-white' if popular else 'text-zinc-600 hover:text-zinc-900' }}">
+        <span class="flex items-center gap-2">{{ icon("pencil", "h-4 w-4") }} Edit plan</span>
+      </summary>
+      <div class="mt-4 rounded-xl bg-white p-4 text-zinc-800">
+        <form method="post" action="/plans/{{ p.plan_id }}/edit" class="space-y-3">
+          {{ csrf() }}
+          {{ field("Name", "name", p.plan_name) }}
+          <div class="grid grid-cols-2 gap-3">
             {{ field("Months", "duration_months", p.duration_months, type="number", attrs='min="1" max="60"') }}
             {{ field("Fee (Rs.)", "fee", p.fee, type="number", attrs='min="1"') }}
-            <div class="flex gap-2 sm:col-span-4">
-              <button class="btn-primary">Save</button>
-            </div>
-          </form>
-          <form method="post" action="/plans/{{ p.plan_id }}/delete" class="mt-3" data-confirm="Delete plan '{{ p.plan_name }}'?">
-            {{ csrf() }}
-            <button class="btn-danger" {% if counts.get(p.plan_id) %}disabled title="Plan is in use"{% endif %}>Delete plan</button>
-          </form>
-        </div>
-      </details>
-      {% endfor %}
-    </div>
-    {% else %}{{ empty("No plans yet. Add one on the right.") }}{% endif %}
-  </div>
+          </div>
+          <button class="btn-dark w-full">Save</button>
+        </form>
+        <form method="post" action="/plans/{{ p.plan_id }}/delete" class="mt-2" data-confirm="Delete plan '{{ p.plan_name }}'?">
+          {{ csrf() }}
+          <button class="btn-danger btn-sm w-full" {% if used %}disabled title="Plan is in use"{% endif %}>{{ "In use, cannot delete" if used else "Delete plan" }}</button>
+        </form>
+      </div>
+    </details>
+  </article>
+  {% endfor %}
 
-  <form method="post" action="/plans" class="card h-fit space-y-4 p-5">
+  <form id="new-plan" method="post" action="/plans" class="flex scroll-mt-24 flex-col rounded-2xl border-2 border-dashed border-zinc-300 bg-white/50 p-6 transition focus-within:border-volt-500 focus-within:bg-white">
     {{ csrf() }}
-    <h2 class="section-title">Add plan</h2>
+    <span class="grid h-10 w-10 place-items-center rounded-xl bg-zinc-100 text-zinc-500">{{ icon("plus") }}</span>
+    <h2 class="font-display mt-4 text-lg font-semibold text-zinc-900">Add a plan</h2>
+    <div class="mt-4 flex-1 space-y-3">
+      {{ field("Name", "name", placeholder="e.g. Half-yearly") }}
+      <div class="grid grid-cols-2 gap-3">
+        {{ field("Months", "duration_months", type="number", attrs='min="1" max="60"') }}
+        {{ field("Fee (Rs.)", "fee", type="number", attrs='min="1"') }}
+      </div>
+    </div>
+    <button class="btn-primary mt-5 w-full">Add plan</button>
+  </form>
+</div>
+{% else %}
+<div class="grid gap-6 lg:grid-cols-3">
+  <div class="lg:col-span-2">{{ empty("No plans yet. Add the first one.", icon_name="layers") }}</div>
+  <form id="new-plan" method="post" action="/plans" class="card space-y-4 p-6">
+    {{ csrf() }}
+    <h2 class="section-title">Add a plan</h2>
     {{ field("Name", "name", placeholder="e.g. Half-yearly") }}
     <div class="grid grid-cols-2 gap-3">
       {{ field("Months", "duration_months", type="number", attrs='min="1" max="60"') }}
@@ -50,4 +80,5 @@
     <button class="btn-primary w-full">Add plan</button>
   </form>
 </div>
+{% endif %}
 {% endblock %}

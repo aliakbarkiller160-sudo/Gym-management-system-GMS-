@@ -28,7 +28,8 @@ python -m venv .venv
 pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
-Open http://127.0.0.1:8000 and log in with **admin / admin123** (demo account, change it before real use).
+Open http://127.0.0.1:8000 and log in with **admin / admin123**. This demo password is public: change it on the **Account** page right away (the app shows a warning until you do). More admin accounts can be added on the same page.
+After 5 wrong passwords in 5 minutes, logins for that username are blocked for a few minutes.
 JSON API docs are at http://127.0.0.1:8000/docs.
 
 Data is stored in `data/gym.json` (created with demo data on first run, ignored by git).
@@ -37,7 +38,7 @@ Delete that file to reset the demo data.
 | Setting | Default | Purpose |
 |---|---|---|
 | `GMS_DATA_FILE` | `data/gym.json` | Where the JSON data lives |
-| `GMS_SECRET_KEY` | random per start | Signs login cookies. Set it, or everyone is logged out on restart |
+| `GMS_SECRET_KEY` | generated once, saved in `data/.secret_key` | Signs login cookies. Set it explicitly in production |
 | `GMS_HTTPS_ONLY` | `false` | Set `true` when served over HTTPS |
 
 ### Tests

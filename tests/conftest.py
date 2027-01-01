@@ -8,8 +8,12 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import models.admin  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.repository import JsonFileRepository  # noqa: E402
+
+# Real hashing cost is ~1s per call; stored hashes carry their own count, so checks still work.
+models.admin._ITERATIONS = 1_000
 
 
 class FakeClock:

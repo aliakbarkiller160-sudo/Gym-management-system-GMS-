@@ -24,7 +24,8 @@ def test_login_rejects_open_redirect(client):
 
 
 @pytest.mark.parametrize("path", ["/", "/members", "/members/new", "/members/M-1", "/members/M-1/edit",
-                                  "/plans", "/trainers", "/payments", "/attendance", "/attendance?day=2027-01-01"])
+                                  "/plans", "/trainers", "/payments", "/attendance", "/attendance?day=2027-01-01",
+                                  "/account", "/payments?status=pending"])
 def test_pages_render(web, path):
     response = web.get(path)
     assert response.status_code == 200, response.text[:500]

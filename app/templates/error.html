@@ -1,9 +1,10 @@
 {% extends "base.html" if admin else "error_plain.html" %}
 {% block title %}Error {{ status }}{% endblock %}
+{% block heading %}{% endblock %}
 {% block content %}
-<div class="card p-8 text-center">
-  <p class="text-5xl font-bold text-slate-300">{{ status }}</p>
-  <p class="mt-4 text-slate-700">{{ message }}</p>
-  <a href="/" class="btn-secondary mt-6">Back to dashboard</a>
+<div class="card mx-auto max-w-lg px-8 py-12 text-center">
+  <p class="font-display text-7xl font-semibold text-zinc-200">{{ status }}</p>
+  <p class="mt-4 text-zinc-700">{{ message }}</p>
+  <a href="/" class="btn-dark mt-8">Back to dashboard</a>
 </div>
 {% endblock %}

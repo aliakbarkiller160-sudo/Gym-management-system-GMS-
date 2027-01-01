@@ -1,42 +1,83 @@
 {% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endmacro %}
 
-{% macro status_badge(status) -%}
-{%- set styles = {
-  "active": "bg-emerald-100 text-emerald-800 ring-emerald-600/20",
-  "paid": "bg-emerald-100 text-emerald-800 ring-emerald-600/20",
-  "expired": "bg-rose-100 text-rose-800 ring-rose-600/20",
-  "pending": "bg-amber-100 text-amber-800 ring-amber-600/20",
-  "inactive": "bg-slate-100 text-slate-700 ring-slate-500/20",
-  "in gym": "bg-sky-100 text-sky-800 ring-sky-600/20",
-} -%}
-<span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium capitalize ring-1 ring-inset {{ styles.get(status, styles['inactive']) }}">{{ status }}</span>
+{% macro icon(name, cls="h-5 w-5") -%}
+<svg class="{{ cls }}" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="{{ ICONS[name] }}"/></svg>
 {%- endmacro %}
 
-{% macro field(label, name, value="", type="text", required=true, placeholder="", attrs="") %}
+{% macro status_badge(status) -%}
+{%- set styles = {
+  "active":   ("bg-emerald-50 text-emerald-700 ring-emerald-600/15", "bg-emerald-500"),
+  "paid":     ("bg-emerald-50 text-emerald-700 ring-emerald-600/15", "bg-emerald-500"),
+  "expired":  ("bg-rose-50 text-rose-700 ring-rose-600/15", "bg-rose-500"),
+  "pending":  ("bg-amber-50 text-amber-800 ring-amber-600/20", "bg-amber-500"),
+  "inactive": ("bg-zinc-100 text-zinc-600 ring-zinc-500/15", "bg-zinc-400"),
+  "in gym":   ("bg-volt-100 text-volt-700 ring-volt-600/20", "bg-volt-500 animate-pulse"),
+} -%}
+{%- set s = styles.get(status, styles['inactive']) -%}
+<span class="badge {{ s[0] }}"><span class="badge-dot {{ s[1] }}"></span><span class="capitalize">{{ status }}</span></span>
+{%- endmacro %}
+
+{% macro avatar(name, size="h-9 w-9 text-xs") -%}
+{%- set palette = ["bg-volt-300", "bg-sky-200", "bg-amber-200", "bg-rose-200", "bg-violet-200", "bg-teal-200"] -%}
+<span class="avatar {{ size }} {{ palette[name|tone(palette|length)] }}">{{ name|initials }}</span>
+{%- endmacro %}
+
+{% macro person(name, sub="", href="") -%}
+<div class="flex min-w-0 items-center gap-3">
+  {{ avatar(name) }}
+  <div class="min-w-0">
+    {% if href %}<a href="{{ href }}" class="block truncate font-medium text-zinc-900 hover:underline hover:decoration-volt-500 hover:underline-offset-4">{{ name }}</a>
+    {% else %}<p class="truncate font-medium text-zinc-900">{{ name }}</p>{% endif %}
+    {% if sub %}<p class="truncate text-xs text-zinc-500">{{ sub }}</p>{% endif %}
+  </div>
+</div>
+{%- endmacro %}
+
+{% macro field(label, name, value="", type="text", required=true, placeholder="", attrs="", hint="") %}
 <label class="block">
-  <span class="mb-1 block text-sm font-medium text-slate-700">{{ label }}</span>
+  <span class="label">{{ label }}</span>
   <input type="{{ type }}" name="{{ name }}" value="{{ value if value is not none else '' }}" placeholder="{{ placeholder }}"
          {% if required %}required{% endif %} {{ attrs|safe }} class="input">
+  {% if hint %}<span class="mt-1.5 block text-xs text-zinc-500">{{ hint }}</span>{% endif %}
 </label>
 {% endmacro %}
 
 {% macro method_select(selected="cash") %}
-<select name="method" class="input">
+<select name="method" class="input" aria-label="Payment method">
   {% for m in ["cash", "card", "bank"] %}
   <option value="{{ m }}" {% if m == selected %}selected{% endif %}>{{ m|capitalize }}</option>
   {% endfor %}
 </select>
 {% endmacro %}
 
-{% macro empty(message) %}
-<div class="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{{ message }}</div>
+{% macro alert(message, kind="error") %}
+{%- set k = {"error": ("border-rose-200 bg-rose-50 text-rose-800", "warning"), "warn": ("border-amber-200 bg-amber-50 text-amber-900", "warning")}[kind] -%}
+<div class="flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm {{ k[0] }}" role="alert">
+  {{ icon(k[1], "mt-0.5 h-4 w-4 shrink-0") }}<span>{{ message }}</span>
+</div>
 {% endmacro %}
 
-{% macro stat(label, value, hint="", tone="slate") %}
-{%- set tones = {"slate": "text-slate-900", "emerald": "text-emerald-600", "amber": "text-amber-600", "rose": "text-rose-600", "sky": "text-sky-600"} -%}
-<div class="card p-5">
-  <p class="text-sm font-medium text-slate-500">{{ label }}</p>
-  <p class="mt-2 text-3xl font-semibold tracking-tight {{ tones[tone] }}">{{ value }}</p>
-  {% if hint %}<p class="mt-1 text-xs text-slate-500">{{ hint }}</p>{% endif %}
+{% macro empty(message, action_href="", action_label="", icon_name="layers") %}
+<div class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-300 bg-white/50 px-6 py-14 text-center">
+  <span class="grid h-12 w-12 place-items-center rounded-2xl bg-zinc-100 text-zinc-400">{{ icon(icon_name, "h-6 w-6") }}</span>
+  <p class="mt-4 text-sm text-zinc-500">{{ message }}</p>
+  {% if action_href %}<a href="{{ action_href }}" class="btn-dark btn-sm mt-4">{{ action_label }}</a>{% endif %}
 </div>
+{% endmacro %}
+
+{% macro stat(label, value, hint, icon_name, accent, href) %}
+{%- set accents = {
+  "volt": "bg-volt-100 text-volt-700",
+  "amber": "bg-amber-100 text-amber-700",
+  "rose": "bg-rose-100 text-rose-600",
+  "sky": "bg-sky-100 text-sky-700",
+} -%}
+<a href="{{ href }}" class="card card-hover group block p-5">
+  <div class="flex items-start justify-between">
+    <p class="text-[13px] font-medium text-zinc-500">{{ label }}</p>
+    <span class="grid h-9 w-9 place-items-center rounded-xl {{ accents[accent] }}">{{ icon(icon_name, "h-[18px] w-[18px]") }}</span>
+  </div>
+  <p class="font-display mt-3 text-[28px] leading-none font-semibold text-zinc-900 tabular-nums">{{ value }}</p>
+  {% if hint %}<p class="mt-2 text-xs text-zinc-500">{{ hint }}</p>{% endif %}
+</a>
 {% endmacro %}

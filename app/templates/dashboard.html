@@ -1,91 +1,134 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf, stat, status_badge, empty with context %}
+{% from "_macros.html" import csrf, icon, stat, status_badge, person, empty with context %}
 {% block title %}Dashboard{% endblock %}
-{% block subheading %}<p class="text-sm text-slate-500">{{ today|nice_date }}</p>{% endblock %}
-{% block actions %}
-<a href="/members/new" class="btn-primary">+ New member</a>
-{% endblock %}
+{% block heading %}Good {{ "morning" if now.hour < 12 else ("afternoon" if now.hour < 17 else "evening") }}, {{ admin.name }}{% endblock %}
+{% block subheading %}<p class="mt-1 text-sm text-zinc-500">Here is what is happening at the gym today.</p>{% endblock %}
 {% block content %}
 <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-  {{ stat("Active members", stats.active_members, stats.total_members ~ " registered in total", "emerald") }}
-  {{ stat("Expiring in 7 days", stats.expiring_7d, stats.expired_members ~ " already expired", "amber") }}
-  {{ stat("Pending dues", stats.pending_dues|money, stats.pending_count ~ " unpaid payment(s)", "rose") }}
-  {{ stat("Check-ins today", stats.checkins_today, stats.in_gym_now ~ " in the gym now", "sky") }}
+  {{ stat("Active members", stats.active_members, stats.total_members ~ " registered in total", "users", "volt", "/members?status=active") }}
+  {{ stat("Expiring in 7 days", stats.expiring_7d, stats.expired_members ~ " already expired", "clock", "amber", "/members?status=active") }}
+  {{ stat("Pending dues", stats.pending_dues|money, stats.pending_count ~ " unpaid payment" ~ ("" if stats.pending_count == 1 else "s"), "card", "rose", "/payments?status=pending") }}
+  {{ stat("Check-ins today", stats.checkins_today, stats.in_gym_now ~ " in the gym right now", "check", "sky", "/attendance") }}
 </div>
 
 <div class="mt-6 grid gap-6 lg:grid-cols-3">
-  <section class="card p-5">
-    <h2 class="section-title">Quick check-in</h2>
-    <form method="post" action="/attendance/check-in" class="mt-3 flex gap-2">
-      {{ csrf() }}
-      <input type="hidden" name="next" value="/">
-      <input name="member_id" placeholder="e.g. M-1" required class="input min-w-0">
-      <button class="btn-primary">Check in</button>
-    </form>
-    <p class="mt-2 text-xs text-slate-500">Revenue this month: <span class="font-medium text-slate-700">{{ stats.revenue_month|money }}</span></p>
-  </section>
-
-  <section class="card p-5 lg:col-span-2">
-    <div class="flex items-center justify-between">
-      <h2 class="section-title">Memberships expiring soon</h2>
-      <a href="/members?status=active" class="link text-sm">All members</a>
+  {# hero check-in #}
+  <section class="relative overflow-hidden rounded-2xl bg-ink-950 p-6 text-white shadow-lift">
+    <div class="bg-grid absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent)]"></div>
+    <div class="absolute -top-20 -right-16 h-56 w-56 rounded-full bg-volt-400/25 blur-3xl"></div>
+    <div class="relative">
+      <p class="eyebrow text-volt-400">Front desk</p>
+      <h2 class="font-display mt-2 text-xl font-semibold">Quick check-in</h2>
+      <p class="mt-1 text-sm text-zinc-400">Enter a member ID. Expired memberships are blocked.</p>
+      <form method="post" action="/attendance/check-in" class="mt-5 flex gap-2">
+        {{ csrf() }}
+        <input type="hidden" name="next" value="/">
+        <input name="member_id" placeholder="e.g. M-1" required autocomplete="off" aria-label="Member ID"
+               class="h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-3.5 text-sm text-white placeholder:text-zinc-500 focus:border-volt-400 focus:ring-4 focus:ring-volt-400/20 focus:outline-none">
+        <button class="btn-primary h-11">Check in</button>
+      </form>
+      <div class="mt-6 flex items-end justify-between border-t border-white/10 pt-4">
+        <div>
+          <p class="text-xs text-zinc-500">Revenue this month</p>
+          <p class="font-display mt-1 text-2xl font-semibold tabular-nums">{{ stats.revenue_month|money }}</p>
+        </div>
+        <span class="text-volt-400">{{ icon("trend", "h-6 w-6") }}</span>
+      </div>
     </div>
-    {% if stats.expiring %}
-    <ul class="mt-3 divide-y divide-slate-100">
-      {% for m in stats.expiring %}
-      <li class="flex items-center justify-between py-2 text-sm">
-        <a href="/members/{{ m.person_id }}" class="link">{{ m.name }} <span class="text-slate-400">{{ m.person_id }}</span></a>
-        <span class="text-amber-700">{{ m.expiry_date|nice_date }} ({{ m.days_left(today) }} day{{ '' if m.days_left(today) == 1 else 's' }} left)</span>
-      </li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <p class="mt-3 text-sm text-slate-500">No memberships expire in the next 7 days.</p>
-    {% endif %}
   </section>
 
-  <section class="card p-5 lg:col-span-2">
-    <div class="flex items-center justify-between">
+  {# weekly chart #}
+  <section class="card lg:col-span-2">
+    <div class="card-head">
+      <div>
+        <h2 class="section-title">Check-ins this week</h2>
+        <p class="text-xs text-zinc-500">{{ weekly|sum(attribute="count") }} visits in the last 7 days</p>
+      </div>
+      <a href="/attendance" class="btn-ghost btn-sm">View all {{ icon("arrow", "h-3.5 w-3.5") }}</a>
+    </div>
+    <div class="card-body">
+      <div class="flex h-44 items-end gap-3">
+        {% for d in weekly %}
+        {% set is_today = d.day == today %}
+        <div class="group flex h-full flex-1 flex-col items-center gap-2">
+          <div class="flex w-full min-h-0 flex-1 flex-col items-center justify-end gap-1.5">
+            <span class="text-xs font-semibold tabular-nums {{ 'text-zinc-900' if d.count else 'text-zinc-300' }}">{{ d.count }}</span>
+            <div class="w-full max-w-12 shrink-0 rounded-lg transition-all duration-500 {{ 'bg-volt-400 shadow-[0_0_20px_-4px_rgb(163_230_53/0.8)]' if is_today else 'bg-zinc-200 group-hover:bg-zinc-300' }}"
+                 style="height: calc(({{ [d.percent, 4]|max }} / 100) * (100% - 1.5rem))"></div>
+          </div>
+          <span class="text-[11px] font-medium {{ 'text-zinc-900' if is_today else 'text-zinc-400' }}">{{ "Today" if is_today else d.day.strftime('%a') }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  {# recent payments #}
+  <section class="card lg:col-span-2">
+    <div class="card-head">
       <h2 class="section-title">Recent payments</h2>
-      <a href="/payments" class="link text-sm">All payments</a>
+      <a href="/payments" class="btn-ghost btn-sm">View all {{ icon("arrow", "h-3.5 w-3.5") }}</a>
     </div>
     {% if recent_payments %}
-    <div class="table-wrap mt-3">
+    <div class="table-wrap">
       <table class="table">
-        <thead><tr><th>ID</th><th>Member</th><th>Date</th><th class="text-right">Amount</th><th>Status</th></tr></thead>
+        <thead><tr><th>Member</th><th>Date</th><th>Method</th><th class="text-right">Amount</th><th>Status</th></tr></thead>
         <tbody>
           {% for p in recent_payments %}
+          {% set m = members_by_id.get(p.member_id) %}
           <tr>
-            <td class="text-slate-500">{{ p.payment_id }}</td>
-            <td><a class="link" href="/members/{{ p.member_id }}">{{ p.member_id }}</a></td>
-            <td>{{ p.paid_on|nice_date }}</td>
-            <td class="text-right font-medium">{{ p.amount|money }}</td>
+            <td>{{ person(m.name if m else p.member_id, p.member_id, "/members/" ~ p.member_id) }}</td>
+            <td class="text-zinc-600">{{ p.paid_on|nice_date }}</td>
+            <td class="text-zinc-600 capitalize">{{ p.method }}</td>
+            <td class="text-right font-semibold tabular-nums">{{ p.amount|money }}</td>
             <td>{{ status_badge(p.status) }}</td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
-    {% else %}{{ empty("No payments yet.") }}{% endif %}
+    {% else %}<div class="card-body">{{ empty("No payments yet.", icon_name="card") }}</div>{% endif %}
   </section>
 
-  <section class="card p-5">
-    <div class="flex items-center justify-between">
-      <h2 class="section-title">Today's visits</h2>
-      <a href="/attendance" class="link text-sm">Attendance</a>
-    </div>
-    {% if today_visits %}
-    <ul class="mt-3 divide-y divide-slate-100 text-sm">
-      {% for v in today_visits %}
-      <li class="flex items-center justify-between py-2">
-        <a href="/members/{{ v.member_id }}" class="link">{{ v.member_id }}</a>
-        <span class="text-slate-500">{{ v.check_in.strftime('%H:%M') }}{% if v.check_out %} – {{ v.check_out.strftime('%H:%M') }}{% else %} {{ status_badge("in gym") }}{% endif %}</span>
-      </li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <p class="mt-3 text-sm text-slate-500">No check-ins yet today.</p>
-    {% endif %}
-  </section>
+  <div class="space-y-6">
+    {# expiring #}
+    <section class="card">
+      <div class="card-head">
+        <h2 class="section-title">Expiring soon</h2>
+        <span class="badge bg-amber-50 text-amber-800 ring-amber-600/20">{{ stats.expiring_7d }}</span>
+      </div>
+      <div class="card-body">
+        {% if stats.expiring %}
+        <ul class="space-y-3">
+          {% for m in stats.expiring %}
+          <li>{{ person(m.name, "Expires " ~ m.expiry_date|relative ~ " · " ~ (m.plan.plan_name if m.plan else "No plan"), "/members/" ~ m.person_id) }}</li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-sm text-zinc-500">Nothing expires in the next 7 days.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    {# plan mix #}
+    <section class="card">
+      <div class="card-head"><h2 class="section-title">Active by plan</h2></div>
+      <div class="card-body space-y-4">
+        {% for p in stats.plan_mix %}
+        <div>
+          <div class="mb-1.5 flex justify-between text-sm">
+            <span class="font-medium text-zinc-700">{{ p.name }}</span>
+            <span class="text-zinc-500 tabular-nums">{{ p.count }} · {{ p.percent }}%</span>
+          </div>
+          <div class="h-2 overflow-hidden rounded-full bg-zinc-100">
+            <div class="h-full rounded-full bg-gradient-to-r from-volt-500 to-volt-300" style="width: {{ p.percent }}%"></div>
+          </div>
+        </div>
+        {% else %}
+        <p class="text-sm text-zinc-500">No active members yet.</p>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
 </div>
 {% endblock %}

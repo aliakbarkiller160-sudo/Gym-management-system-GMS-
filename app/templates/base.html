@@ -1,73 +1,108 @@
-{% from "_macros.html" import csrf with context %}
+{% from "_macros.html" import csrf, icon, avatar with context %}
 <!doctype html>
-<html lang="en" class="h-full bg-slate-50">
+<html lang="en" class="h-full">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Dashboard{% endblock %} · Gym Management System</title>
-  <link rel="icon" href="{{ url_for('static', path='favicon.svg') }}" type="image/svg+xml">
-  <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
+  {% include "_head.html" %}
+  <title>{% block title %}Dashboard{% endblock %} · Gym Manager</title>
   <script src="{{ url_for('static', path='js/app.js') }}" defer></script>
 </head>
-<body class="h-full text-slate-800 antialiased">
+<body class="h-full antialiased">
 {% set nav = [
-  ("/", "Dashboard", "M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10"),
-  ("/members", "Members", "M17 20h5v-2a4 4 0 00-5-3.87M9 20H2v-2a4 4 0 015-3.87m6-4.13a4 4 0 11-8 0 4 4 0 018 0zm6 2a3 3 0 11-6 0 3 3 0 016 0z"),
-  ("/attendance", "Attendance", "M9 12l2 2 4-4M7 3h10a2 2 0 012 2v14a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2z"),
-  ("/payments", "Payments", "M3 10h18M7 15h2m4 0h4M5 6h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2z"),
-  ("/plans", "Plans", "M4 6h16M4 12h16M4 18h10"),
-  ("/trainers", "Trainers", "M12 14l9-5-9-5-9 5 9 5zm0 0v7m-6-4.5V10"),
+  ("Overview", [("/", "Dashboard", "home"), ("/attendance", "Attendance", "check")]),
+  ("Manage", [("/members", "Members", "users"), ("/payments", "Payments", "card"), ("/plans", "Plans", "layers"), ("/trainers", "Trainers", "bolt")]),
+  ("Settings", [("/account", "Account", "shield")]),
 ] %}
-<div class="min-h-full lg:flex">
-  <aside class="bg-slate-900 text-slate-300 lg:fixed lg:inset-y-0 lg:w-60 lg:flex lg:flex-col">
-    <div class="flex items-center justify-between px-5 py-4">
-      <a href="/" class="flex items-center gap-2 text-white">
-        <span class="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500 font-bold text-slate-900">G</span>
-        <span class="font-semibold">Gym Manager</span>
-      </a>
-      <button type="button" class="rounded p-1 hover:bg-slate-800 lg:hidden" data-toggle="#mobile-nav" aria-label="Toggle menu">
-        <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-      </button>
+
+<div id="sidebar-backdrop" class="fixed inset-0 z-30 hidden bg-ink-950/60 backdrop-blur-sm lg:hidden" data-sidebar-close></div>
+
+<aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col bg-ink-950 transition-transform duration-300 lg:translate-x-0">
+  <div class="flex h-16 items-center justify-between px-5">
+    <a href="/" class="flex items-center gap-2.5">
+      {% include "_logo.html" %}
+      <span class="font-display text-[17px] font-semibold text-white">Gym<span class="text-volt-400">Manager</span></span>
+    </a>
+    <button type="button" class="btn-ghost btn-sm px-2 text-zinc-400 hover:bg-white/5 hover:text-white lg:hidden" data-sidebar-close aria-label="Close menu">{{ icon("x") }}</button>
+  </div>
+
+  <nav class="flex-1 space-y-6 overflow-y-auto px-3 py-4">
+    {% for group, items in nav %}
+    <div>
+      <p class="mb-2 px-3 text-[10px] font-semibold tracking-[0.14em] text-zinc-600 uppercase">{{ group }}</p>
+      <div class="space-y-0.5">
+        {% for href, label, ic in items %}
+        {% set active = (path == href) or (href != "/" and path.startswith(href)) %}
+        <a href="{{ href }}" class="nav-link {{ 'active' if active }}" {% if active %}aria-current="page"{% endif %}>
+          {{ icon(ic, "h-[18px] w-[18px] shrink-0") }}<span>{{ label }}</span>
+          {% if active %}<span class="ml-auto h-1.5 w-1.5 rounded-full bg-volt-400"></span>{% endif %}
+        </a>
+        {% endfor %}
+      </div>
     </div>
-    <nav id="mobile-nav" class="hidden flex-1 space-y-1 px-3 pb-4 lg:block">
-      {% for href, label, icon in nav %}
-      {% set active = (path == href) or (href != "/" and path.startswith(href)) %}
-      <a href="{{ href }}" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium {{ 'bg-slate-800 text-white' if active else 'hover:bg-slate-800 hover:text-white' }}">
-        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="{{ icon }}"/></svg>
-        {{ label }}
-      </a>
-      {% endfor %}
-      <div class="mt-6 border-t border-slate-800 pt-4 lg:absolute lg:bottom-4 lg:left-3 lg:right-3">
-        <p class="px-3 text-xs text-slate-500">Signed in as</p>
-        <p class="px-3 text-sm font-medium text-white">{{ admin.name }}</p>
-        <form method="post" action="/logout" class="mt-2">
-          {{ csrf() }}
-          <button class="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-800 hover:text-white">Log out</button>
-        </form>
-      </div>
-    </nav>
-  </aside>
+    {% endfor %}
+  </nav>
 
-  <main class="flex-1 lg:pl-60">
-    <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-      <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 class="text-2xl font-semibold tracking-tight text-slate-900">{% block heading %}{{ self.title() }}{% endblock %}</h1>
-          {% block subheading %}{% endblock %}
-        </div>
-        <div class="flex flex-wrap gap-2">{% block actions %}{% endblock %}</div>
+  <div class="m-3 rounded-2xl border border-white/5 bg-white/[0.03] p-3">
+    <div class="flex items-center gap-3">
+      {{ avatar(admin.name) }}
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-sm font-medium text-white">{{ admin.name }}</p>
+        <p class="truncate text-xs text-zinc-500">@{{ admin.username }}</p>
       </div>
-
-      {% for f in flashes %}
-      <div class="mb-4 flex items-start justify-between gap-4 rounded-lg px-4 py-3 text-sm {{ 'bg-rose-50 text-rose-800 ring-1 ring-rose-200' if f.kind == 'error' else 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200' }}" role="alert">
-        <span>{{ f.message }}</span>
-        <button type="button" class="opacity-60 hover:opacity-100" data-dismiss aria-label="Dismiss">&times;</button>
-      </div>
-      {% endfor %}
-
-      {% block content %}{% endblock %}
+      <form method="post" action="/logout">
+        {{ csrf() }}
+        <button class="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-zinc-500 transition hover:bg-white/5 hover:text-white" title="Log out" aria-label="Log out">{{ icon("logout", "h-[18px] w-[18px]") }}</button>
+      </form>
     </div>
+  </div>
+</aside>
+
+<div class="lg:pl-64">
+  <header class="sticky top-0 z-20 border-b border-zinc-200/70 bg-zinc-50/80 backdrop-blur-xl">
+    <div class="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8">
+      <button type="button" class="btn-ghost btn-sm px-2 lg:hidden" data-sidebar-open aria-label="Open menu">{{ icon("menu") }}</button>
+      <form action="/members" method="get" class="relative w-full max-w-md" role="search">
+        <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-zinc-400">{{ icon("search", "h-4 w-4") }}</span>
+        <input type="search" name="q" placeholder="Search members by name, phone or ID" class="input input-icon h-9 bg-white/80 pr-12" data-hotkey="/" aria-label="Search members">
+        <kbd class="pointer-events-none absolute inset-y-0 right-2.5 my-auto hidden h-5 items-center rounded-md border border-zinc-200 bg-zinc-50 px-1.5 text-[10px] font-medium text-zinc-500 sm:flex">/</kbd>
+      </form>
+      <div class="ml-auto flex items-center gap-2">
+        <span class="hidden items-center gap-1.5 text-xs text-zinc-500 md:flex">{{ icon("calendar", "h-4 w-4") }}{{ today.strftime('%a, %d %b %Y') }}</span>
+        <a href="/members/new" class="btn-dark btn-sm">{{ icon("plus", "h-4 w-4") }}<span class="hidden sm:inline">New member</span></a>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    {% if weak_password %}
+    <div class="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      {{ icon("warning", "h-5 w-5 shrink-0 text-amber-600") }}
+      <span class="flex-1">You are using the demo password. Anyone who has read the README can log in.</span>
+      <a href="/account" class="btn-dark btn-sm">Change password</a>
+    </div>
+    {% endif %}
+
+    <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <div class="min-w-0">
+        {% block breadcrumb %}{% endblock %}
+        <h1 class="font-display text-[28px] leading-tight font-semibold text-zinc-900">{% block heading %}{{ self.title() }}{% endblock %}</h1>
+        {% block subheading %}{% endblock %}
+      </div>
+      <div class="flex flex-wrap items-center gap-2">{% block actions %}{% endblock %}</div>
+    </div>
+
+    <div class="fade-up">{% block content %}{% endblock %}</div>
   </main>
+</div>
+
+<div class="pointer-events-none fixed inset-x-4 top-4 z-50 flex flex-col items-end gap-2 sm:left-auto sm:right-6" aria-live="polite">
+  {% for f in flashes %}
+  {% set err = f.kind == "error" %}
+  <div class="toast {{ 'border-rose-200' if err else 'border-zinc-200' }}" role="{{ 'alert' if err else 'status' }}" data-toast="{{ 'sticky' if err else 'auto' }}">
+    <span class="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full {{ 'bg-rose-100 text-rose-600' if err else 'bg-volt-200 text-volt-700' }}">{{ icon("warning" if err else "check", "h-4 w-4") }}</span>
+    <p class="flex-1 pt-0.5 text-zinc-700">{{ f.message }}</p>
+    <button type="button" class="cursor-pointer text-zinc-400 hover:text-zinc-700" data-dismiss aria-label="Dismiss">{{ icon("x", "h-4 w-4") }}</button>
+  </div>
+  {% endfor %}
 </div>
 </body>
 </html>

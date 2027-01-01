@@ -4,7 +4,8 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from app.security import api_admin, get_service
+from app.security import api_admin, get_service, start_session, throttle_key
+from app.services import DEMO_PASSWORD
 
 router = APIRouter(prefix="/api/v1", tags=["api"])
 protected = APIRouter(prefix="/api/v1", tags=["api"], dependencies=[Depends(api_admin)])
@@ -75,11 +76,17 @@ def _page(items, page, page_size):
 
 @router.post("/auth/login")
 def login(body: LoginIn, request: Request, service=Depends(get_service)):
+    throttle = request.app.state.login_throttle
+    key = throttle_key(request, body.username)
+    wait = throttle.retry_after(key)
+    if wait:
+        raise HTTPException(status_code=429, detail="Too many failed attempts.", headers={"Retry-After": str(wait)})
     admin = service.authenticate(body.username, body.password)
     if admin is None:
+        throttle.record_failure(key)
         raise HTTPException(status_code=401, detail="Invalid username or password.")
-    request.session.clear()
-    request.session["admin_id"] = admin.person_id
+    throttle.reset(key)
+    start_session(request, admin, body.password, DEMO_PASSWORD)
     return {"role": admin.role, "user_id": admin.person_id}
 
 

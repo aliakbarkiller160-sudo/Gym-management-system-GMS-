@@ -3,8 +3,9 @@ from datetime import date
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 
-from app.security import csrf_protect, current_admin, flash, get_service
-from app.services import ConflictError, NotFoundError
+from app.security import (csrf_protect, current_admin, flash, get_service, start_session,
+                          throttle_key)
+from app.services import DEMO_PASSWORD, ConflictError, NotFoundError
 from app.templating import templates
 
 public = APIRouter()
@@ -41,15 +42,21 @@ def login_page(request: Request, next: str = "/"):
 @public.post("/login", **post)
 def login(request: Request, username: str = Form(""), password: str = Form(""), next: str = Form("/"),
           service=Depends(get_service)):
+    throttle = request.app.state.login_throttle
+    key = throttle_key(request, username)
+    context = {"username": username, "next": _safe_next(next)}
+    wait = throttle.retry_after(key)
+    if wait:
+        minutes = (wait + 59) // 60
+        context["error"] = f"Too many failed attempts. Try again in {minutes} minute{'s' if minutes != 1 else ''}."
+        return templates.TemplateResponse(request, "login.html", context, status_code=429)
     admin = service.authenticate(username, password)
     if admin is None:
-        return templates.TemplateResponse(
-            request, "login.html",
-            {"error": "Invalid username or password.", "username": username, "next": _safe_next(next)},
-            status_code=401,
-        )
-    request.session.clear()
-    request.session["admin_id"] = admin.person_id
+        throttle.record_failure(key)
+        context["error"] = "Invalid username or password."
+        return templates.TemplateResponse(request, "login.html", context, status_code=401)
+    throttle.reset(key)
+    start_session(request, admin, password, DEMO_PASSWORD)
     return _redirect(_safe_next(next))
 
 
@@ -59,13 +66,60 @@ def logout(request: Request):
     return _redirect("/login")
 
 
+# ---------- account ----------
+def _account_page(request, service, admin, status_code=200, **extra):
+    return templates.TemplateResponse(request, "account.html", {
+        "admins": service.list_admins(), "values": {}, **extra,
+    }, status_code=status_code)
+
+
+@router.get("/account")
+def account(request: Request, admin=Depends(current_admin), service=Depends(get_service)):
+    return _account_page(request, service, admin)
+
+
+@router.post("/account/password", **post)
+def account_password(request: Request, current_password: str = Form(""), new_password: str = Form(""),
+                     confirm_password: str = Form(""), admin=Depends(current_admin),
+                     service=Depends(get_service)):
+    try:
+        service.change_password(admin.person_id, current_password, new_password, confirm_password)
+    except (ValueError, NotFoundError) as exc:
+        return _account_page(request, service, admin, status_code=422, password_error=str(exc))
+    request.session["weak_password"] = False
+    flash(request, "Password changed.")
+    return _redirect("/account")
+
+
+@router.post("/account/admins", **post)
+def account_add_admin(request: Request, name: str = Form(""), phone: str = Form(""), username: str = Form(""),
+                      password: str = Form(""), admin=Depends(current_admin), service=Depends(get_service)):
+    try:
+        created = service.create_admin(name, phone, username, password)
+    except (ValueError, ConflictError) as exc:
+        values = {"name": name, "phone": phone, "username": username}
+        return _account_page(request, service, admin, status_code=422, admin_error=str(exc), values=values)
+    flash(request, f"Admin '{created.username}' added.")
+    return _redirect("/account")
+
+
+@router.post("/account/admins/{admin_id}/delete", **post)
+def account_delete_admin(request: Request, admin_id: str, admin=Depends(current_admin),
+                         service=Depends(get_service)):
+    response, _ = _attempt(request, lambda: service.delete_admin(admin_id, admin.person_id),
+                           "Admin removed.", "/account")
+    return response
+
+
 # ---------- dashboard ----------
 @router.get("/")
 def dashboard(request: Request, service=Depends(get_service)):
     return templates.TemplateResponse(request, "dashboard.html", {
         "stats": service.stats(),
-        "recent_payments": service.list_payments()[:6],
+        "weekly": service.weekly_checkins(),
+        "recent_payments": service.list_payments()[:5],
         "today_visits": service.list_attendance(service.today())[:6],
+        "members_by_id": service.data.members,
     })
 
 

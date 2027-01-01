@@ -1,81 +1,80 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf, field, method_select, status_badge, empty with context %}
+{% from "_macros.html" import csrf, icon, field, method_select, status_badge, person, empty with context %}
 {% block title %}Payments{% endblock %}
+{% block subheading %}<p class="mt-1 text-sm text-zinc-500">{{ payments|length }} payment{{ '' if payments|length == 1 else 's' }} · {{ total|money }} total</p>{% endblock %}
 {% block content %}
+{% set names = {} %}{% for m in members %}{% set _ = names.update({m.person_id: m.name}) %}{% endfor %}
 <div class="grid gap-6 xl:grid-cols-3">
-  <div class="min-w-0 xl:col-span-2">
-    <form method="get" class="card mb-4 flex flex-wrap items-end gap-3 p-4" data-autosubmit>
-      <label>
-        <span class="mb-1 block text-sm font-medium text-slate-700">Status</span>
-        <select name="status" class="input">
-          <option value="">All</option>
-          <option value="paid" {% if status == "paid" %}selected{% endif %}>Paid</option>
-          <option value="pending" {% if status == "pending" %}selected{% endif %}>Pending</option>
-        </select>
-      </label>
-      <label class="min-w-[12rem] flex-1">
-        <span class="mb-1 block text-sm font-medium text-slate-700">Member</span>
-        <select name="member_id" class="input">
-          <option value="">All members</option>
-          {% for m in members %}<option value="{{ m.person_id }}" {% if m.person_id == member_id %}selected{% endif %}>{{ m.name }} ({{ m.person_id }})</option>{% endfor %}
-        </select>
-      </label>
-      <button class="btn-secondary">Filter</button>
-      {% if status or member_id %}<a href="/payments" class="link text-sm">Clear</a>{% endif %}
+  <div class="card min-w-0 xl:col-span-2">
+    <form method="get" class="flex flex-wrap items-center gap-3 border-b border-zinc-100 p-4" data-autosubmit>
+      <div class="flex rounded-xl bg-zinc-100 p-1 text-sm font-medium">
+        {% for value, label in [("", "All"), ("paid", "Paid"), ("pending", "Pending")] %}
+        <label class="cursor-pointer">
+          <input type="radio" name="status" value="{{ value }}" class="peer sr-only" {% if value == status %}checked{% endif %}>
+          <span class="block rounded-lg px-3 py-1.5 text-zinc-500 transition peer-checked:bg-white peer-checked:text-zinc-900 peer-checked:shadow-sm peer-focus-visible:ring-2 peer-focus-visible:ring-volt-500 hover:text-zinc-800">{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <select name="member_id" class="input ml-auto w-full sm:w-64" aria-label="Member">
+        <option value="">All members</option>
+        {% for m in members %}<option value="{{ m.person_id }}" {% if m.person_id == member_id %}selected{% endif %}>{{ m.name }} ({{ m.person_id }})</option>{% endfor %}
+      </select>
+      {% if status or member_id %}<a href="/payments" class="btn-ghost btn-sm">{{ icon("x", "h-4 w-4") }} Clear</a>{% endif %}
+      <noscript><button class="btn-secondary">Filter</button></noscript>
     </form>
 
     {% if payments %}
-    <div class="card table-wrap">
+    <div class="table-wrap">
       <table class="table">
-        <thead><tr><th>ID</th><th>Member</th><th>Date</th><th>Method</th><th class="text-right">Amount</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th>Member</th><th>Date</th><th>Method</th><th class="text-right">Amount</th><th>Status</th><th></th></tr></thead>
         <tbody>
           {% for p in payments %}
           <tr>
-            <td class="text-slate-500">{{ p.payment_id }}</td>
-            <td><a class="link" href="/members/{{ p.member_id }}">{{ p.member_id }}</a></td>
-            <td>{{ p.paid_on|nice_date }}</td>
-            <td class="capitalize">{{ p.method }}</td>
-            <td class="text-right font-medium">{{ p.amount|money }}</td>
+            <td>{{ person(names.get(p.member_id, p.member_id), p.payment_id ~ " · " ~ p.member_id, "/members/" ~ p.member_id) }}</td>
+            <td class="text-zinc-600">{{ p.paid_on|nice_date }}</td>
+            <td class="text-zinc-600 capitalize">{{ p.method }}</td>
+            <td class="text-right font-semibold tabular-nums">{{ p.amount|money }}</td>
             <td>{{ status_badge(p.status) }}</td>
             <td class="text-right">
               {% if p.status == "pending" %}
               <form method="post" action="/payments/{{ p.payment_id }}/mark-paid">
                 {{ csrf() }}<input type="hidden" name="next" value="{{ request.url.path }}{{ '?' ~ request.url.query if request.url.query }}">
-                <button class="link text-sm">Mark paid</button>
+                <button class="btn-secondary btn-sm">Mark paid</button>
               </form>
               {% endif %}
             </td>
           </tr>
           {% endfor %}
         </tbody>
-        <tfoot><tr><td colspan="4" class="text-right font-medium">Total</td><td class="text-right font-semibold">{{ total|money }}</td><td colspan="2"></td></tr></tfoot>
+        <tfoot><tr><td colspan="3" class="text-right text-xs font-semibold tracking-wider text-zinc-500 uppercase">Total</td><td class="text-right font-display font-semibold tabular-nums">{{ total|money }}</td><td colspan="2"></td></tr></tfoot>
       </table>
     </div>
-    {% else %}{{ empty("No payments found.") }}{% endif %}
+    {% else %}
+    <div class="p-5">{{ empty("No payments match these filters.", "/payments" if status or member_id else "", "Clear filters", "card") }}</div>
+    {% endif %}
   </div>
 
-  <form method="post" action="/payments" class="card h-fit space-y-4 p-5">
+  <form method="post" action="/payments" class="card h-fit xl:sticky xl:top-24">
     {{ csrf() }}
-    <h2 class="section-title">Record payment</h2>
-    <label class="block">
-      <span class="mb-1 block text-sm font-medium text-slate-700">Member</span>
-      <select name="member_id" required class="input">
-        <option value="">Choose member</option>
-        {% for m in members %}<option value="{{ m.person_id }}" {% if m.person_id == member_id %}selected{% endif %}>{{ m.name }} ({{ m.person_id }})</option>{% endfor %}
-      </select>
-    </label>
-    {{ field("Amount (Rs.)", "amount", type="number", attrs='min="1"') }}
-    <div class="grid grid-cols-2 gap-3">
+    <div class="card-head"><h2 class="section-title">Record payment</h2></div>
+    <div class="card-body space-y-4">
       <label class="block">
-        <span class="mb-1 block text-sm font-medium text-slate-700">Status</span>
-        <select name="status" class="input"><option value="paid">Paid</option><option value="pending">Pending</option></select>
+        <span class="label">Member</span>
+        <select name="member_id" required class="input">
+          <option value="">Choose member</option>
+          {% for m in members %}<option value="{{ m.person_id }}" {% if m.person_id == member_id %}selected{% endif %}>{{ m.name }} ({{ m.person_id }})</option>{% endfor %}
+        </select>
       </label>
-      <label class="block">
-        <span class="mb-1 block text-sm font-medium text-slate-700">Method</span>
-        {{ method_select() }}
-      </label>
+      {{ field("Amount (Rs.)", "amount", type="number", attrs='min="1"') }}
+      <div class="grid grid-cols-2 gap-3">
+        <label class="block">
+          <span class="label">Status</span>
+          <select name="status" class="input"><option value="paid">Paid</option><option value="pending">Pending</option></select>
+        </label>
+        <label class="block"><span class="label">Method</span>{{ method_select() }}</label>
+      </div>
+      <button class="btn-primary w-full">Save payment</button>
     </div>
-    <button class="btn-primary w-full">Save payment</button>
   </form>
 </div>
 {% endblock %}

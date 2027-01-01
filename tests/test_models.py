@@ -92,10 +92,15 @@ def test_attendance_close():
 
 
 def test_admin_password_is_hashed():
-    admin = Admin("ADM-1", "Boss", "0300-0000000", "Boss", hash_password("secret1"))
+    admin = Admin("ADM-1", "Boss", "0300-0000000", "Boss", hash_password("secret12"))
     assert admin.username == "boss"
-    assert "secret1" not in admin.password_hash
-    assert admin.check_password("secret1")
+    assert "secret12" not in admin.password_hash
+    assert admin.check_password("secret12")
     assert not admin.check_password("wrong")
     with pytest.raises(ValueError):
-        hash_password("123")
+        hash_password("1234567")
+
+
+def test_admin_username_is_validated():
+    with pytest.raises(ValueError):
+        Admin("ADM-1", "Boss", "0300-0000000", "a b", hash_password("secret12"))
