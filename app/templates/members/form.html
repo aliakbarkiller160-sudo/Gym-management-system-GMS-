@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, field, method_select with context %}
+{% block title %}{{ "Edit " ~ member.name if member else "New member" }}{% endblock %}
+{% block content %}
+<form method="post" class="card max-w-2xl space-y-5 p-6">
+  {{ csrf() }}
+  {% if error %}
+  <p class="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-200" role="alert">{{ error }}</p>
+  {% endif %}
+  <div class="grid gap-4 sm:grid-cols-2">
+    {{ field("Full name", "name", values.name, attrs='maxlength="80" autofocus') }}
+    {{ field("Phone", "phone", values.phone, type="tel", placeholder="0300-1234567") }}
+  </div>
+
+  {% if not member %}
+  <label class="block">
+    <span class="mb-1 block text-sm font-medium text-slate-700">Membership plan</span>
+    <select name="plan_id" required class="input">
+      <option value="">Choose a plan</option>
+      {% for p in plans %}
+      <option value="{{ p.plan_id }}" {% if values.plan_id == p.plan_id %}selected{% endif %}>{{ p }}</option>
+      {% endfor %}
+    </select>
+    {% if not plans %}<span class="mt-1 block text-xs text-rose-600">Create a plan first on the <a href="/plans" class="underline">Plans</a> page.</span>{% endif %}
+  </label>
+  {% endif %}
+
+  <label class="block">
+    <span class="mb-1 block text-sm font-medium text-slate-700">Trainer (optional)</span>
+    <select name="trainer_id" class="input">
+      <option value="">No trainer</option>
+      {% for t in trainers %}
+      <option value="{{ t.person_id }}" {% if values.trainer_id == t.person_id %}selected{% endif %}>{{ t.name }} · {{ t.specialization }}</option>
+      {% endfor %}
+    </select>
+  </label>
+
+  {% if not member %}
+  <div class="flex flex-wrap items-center gap-4 rounded-lg bg-slate-50 p-4">
+    <label class="flex items-center gap-2 text-sm">
+      <input type="checkbox" name="paid" value="1" class="h-4 w-4 rounded border-slate-300 text-emerald-600" {% if values.paid is not defined or values.paid %}checked{% endif %}>
+      First fee paid now
+    </label>
+    <div class="w-36">{{ method_select(values.method or "cash") }}</div>
+    <span class="text-xs text-slate-500">Unticked records the fee as pending.</span>
+  </div>
+  {% endif %}
+
+  <div class="flex gap-2">
+    <button class="btn-primary">{{ "Save changes" if member else "Register member" }}</button>
+    <a href="{{ '/members/' ~ member.person_id if member else '/members' }}" class="btn-secondary">Cancel</a>
+  </div>
+</form>
+{% endblock %}

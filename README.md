@@ -19,6 +19,55 @@ The **Gym Management System** is a software application designed to manage gym o
 - **Polymorphism:** Method overriding (e.g., `get_details()`) across user roles.
 - **Abstraction:** Clean separation of business logic and data storage.
 
+## 🖥️ Web App (FastAPI + Jinja2 + Tailwind)
+
+### Run it
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+Open http://127.0.0.1:8000 and log in with **admin / admin123** (demo account, change it before real use).
+JSON API docs are at http://127.0.0.1:8000/docs.
+
+Data is stored in `data/gym.json` (created with demo data on first run, ignored by git).
+Delete that file to reset the demo data.
+
+| Setting | Default | Purpose |
+|---|---|---|
+| `GMS_DATA_FILE` | `data/gym.json` | Where the JSON data lives |
+| `GMS_SECRET_KEY` | random per start | Signs login cookies. Set it, or everyone is logged out on restart |
+| `GMS_HTTPS_ONLY` | `false` | Set `true` when served over HTTPS |
+
+### Tests
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+### Styling
+The compiled `app/static/css/app.css` is committed, so Node is not needed to run the app.
+After changing templates or `app/static/css/input.css`, rebuild it:
+```bash
+npm install
+npm run build:css     # or: npm run watch:css
+```
+
+### Project layout
+```
+main.py              console demo of the OOP classes
+models/              OOP domain classes (Person, Member, Trainer, Admin, MembershipPlan, Payment, Attendance)
+app/repository.py    storage interface + JSON file implementation
+app/services.py      business rules (expiry, renewals, dues, check-in validation)
+app/api.py           JSON API  (/api/v1/...)
+app/web.py           HTML pages
+app/templates/       Jinja2 templates
+app/static/          Tailwind CSS, JS, favicon
+tests/               pytest suite
+docs/frontend-plan.md
+```
+
 ## 🌿 Repository Branching Structure
 - `main` — Production-ready stable code
 - `development` — Integration branch for team development

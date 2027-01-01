@@ -1,7 +1,19 @@
-# Frontend Plan (Draft)
+# Frontend Plan
 
-Status: draft for review. No application code has been written yet.
 Branch: `Frontend-development`
+
+## Decisions (confirmed)
+
+- Stack: **FastAPI + Jinja2 + Tailwind CSS**. Plain server-rendered forms with a small `app.js`; HTMX was not needed.
+- Storage: **JSON file** (`data/gym.json`) behind the `Repository` interface, written atomically. SQLite is not used.
+- Login: admin-only for now. Member self-service login stays out of scope.
+- Currency: PKR (`Rs.`).
+
+## Status
+
+Milestones 1-5 are built: folder structure fixed, all pages below, JSON API, check-in/out, dashboard, admin login.
+The API contract in section 5 is implemented as written, plus `POST /payments/{id}/mark-paid`.
+The sections below are the original draft, kept for reference; where they mention HTMX, a mock repository or SQLite, the decisions above replace them.
 
 ## 1. What the repo is today
 

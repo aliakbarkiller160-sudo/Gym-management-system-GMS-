@@ -1,0 +1,73 @@
+{% from "_macros.html" import csrf with context %}
+<!doctype html>
+<html lang="en" class="h-full bg-slate-50">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Dashboard{% endblock %} · Gym Management System</title>
+  <link rel="icon" href="{{ url_for('static', path='favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
+  <script src="{{ url_for('static', path='js/app.js') }}" defer></script>
+</head>
+<body class="h-full text-slate-800 antialiased">
+{% set nav = [
+  ("/", "Dashboard", "M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10"),
+  ("/members", "Members", "M17 20h5v-2a4 4 0 00-5-3.87M9 20H2v-2a4 4 0 015-3.87m6-4.13a4 4 0 11-8 0 4 4 0 018 0zm6 2a3 3 0 11-6 0 3 3 0 016 0z"),
+  ("/attendance", "Attendance", "M9 12l2 2 4-4M7 3h10a2 2 0 012 2v14a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2z"),
+  ("/payments", "Payments", "M3 10h18M7 15h2m4 0h4M5 6h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2z"),
+  ("/plans", "Plans", "M4 6h16M4 12h16M4 18h10"),
+  ("/trainers", "Trainers", "M12 14l9-5-9-5-9 5 9 5zm0 0v7m-6-4.5V10"),
+] %}
+<div class="min-h-full lg:flex">
+  <aside class="bg-slate-900 text-slate-300 lg:fixed lg:inset-y-0 lg:w-60 lg:flex lg:flex-col">
+    <div class="flex items-center justify-between px-5 py-4">
+      <a href="/" class="flex items-center gap-2 text-white">
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500 font-bold text-slate-900">G</span>
+        <span class="font-semibold">Gym Manager</span>
+      </a>
+      <button type="button" class="rounded p-1 hover:bg-slate-800 lg:hidden" data-toggle="#mobile-nav" aria-label="Toggle menu">
+        <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+    </div>
+    <nav id="mobile-nav" class="hidden flex-1 space-y-1 px-3 pb-4 lg:block">
+      {% for href, label, icon in nav %}
+      {% set active = (path == href) or (href != "/" and path.startswith(href)) %}
+      <a href="{{ href }}" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium {{ 'bg-slate-800 text-white' if active else 'hover:bg-slate-800 hover:text-white' }}">
+        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="{{ icon }}"/></svg>
+        {{ label }}
+      </a>
+      {% endfor %}
+      <div class="mt-6 border-t border-slate-800 pt-4 lg:absolute lg:bottom-4 lg:left-3 lg:right-3">
+        <p class="px-3 text-xs text-slate-500">Signed in as</p>
+        <p class="px-3 text-sm font-medium text-white">{{ admin.name }}</p>
+        <form method="post" action="/logout" class="mt-2">
+          {{ csrf() }}
+          <button class="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-800 hover:text-white">Log out</button>
+        </form>
+      </div>
+    </nav>
+  </aside>
+
+  <main class="flex-1 lg:pl-60">
+    <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+      <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-2xl font-semibold tracking-tight text-slate-900">{% block heading %}{{ self.title() }}{% endblock %}</h1>
+          {% block subheading %}{% endblock %}
+        </div>
+        <div class="flex flex-wrap gap-2">{% block actions %}{% endblock %}</div>
+      </div>
+
+      {% for f in flashes %}
+      <div class="mb-4 flex items-start justify-between gap-4 rounded-lg px-4 py-3 text-sm {{ 'bg-rose-50 text-rose-800 ring-1 ring-rose-200' if f.kind == 'error' else 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200' }}" role="alert">
+        <span>{{ f.message }}</span>
+        <button type="button" class="opacity-60 hover:opacity-100" data-dismiss aria-label="Dismiss">&times;</button>
+      </div>
+      {% endfor %}
+
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+</body>
+</html>

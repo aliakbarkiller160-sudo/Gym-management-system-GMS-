@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, stat, status_badge, empty with context %}
+{% block title %}Dashboard{% endblock %}
+{% block subheading %}<p class="text-sm text-slate-500">{{ today|nice_date }}</p>{% endblock %}
+{% block actions %}
+<a href="/members/new" class="btn-primary">+ New member</a>
+{% endblock %}
+{% block content %}
+<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  {{ stat("Active members", stats.active_members, stats.total_members ~ " registered in total", "emerald") }}
+  {{ stat("Expiring in 7 days", stats.expiring_7d, stats.expired_members ~ " already expired", "amber") }}
+  {{ stat("Pending dues", stats.pending_dues|money, stats.pending_count ~ " unpaid payment(s)", "rose") }}
+  {{ stat("Check-ins today", stats.checkins_today, stats.in_gym_now ~ " in the gym now", "sky") }}
+</div>
+
+<div class="mt-6 grid gap-6 lg:grid-cols-3">
+  <section class="card p-5">
+    <h2 class="section-title">Quick check-in</h2>
+    <form method="post" action="/attendance/check-in" class="mt-3 flex gap-2">
+      {{ csrf() }}
+      <input type="hidden" name="next" value="/">
+      <input name="member_id" placeholder="e.g. M-1" required class="input min-w-0">
+      <button class="btn-primary">Check in</button>
+    </form>
+    <p class="mt-2 text-xs text-slate-500">Revenue this month: <span class="font-medium text-slate-700">{{ stats.revenue_month|money }}</span></p>
+  </section>
+
+  <section class="card p-5 lg:col-span-2">
+    <div class="flex items-center justify-between">
+      <h2 class="section-title">Memberships expiring soon</h2>
+      <a href="/members?status=active" class="link text-sm">All members</a>
+    </div>
+    {% if stats.expiring %}
+    <ul class="mt-3 divide-y divide-slate-100">
+      {% for m in stats.expiring %}
+      <li class="flex items-center justify-between py-2 text-sm">
+        <a href="/members/{{ m.person_id }}" class="link">{{ m.name }} <span class="text-slate-400">{{ m.person_id }}</span></a>
+        <span class="text-amber-700">{{ m.expiry_date|nice_date }} ({{ m.days_left(today) }} day{{ '' if m.days_left(today) == 1 else 's' }} left)</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="mt-3 text-sm text-slate-500">No memberships expire in the next 7 days.</p>
+    {% endif %}
+  </section>
+
+  <section class="card p-5 lg:col-span-2">
+    <div class="flex items-center justify-between">
+      <h2 class="section-title">Recent payments</h2>
+      <a href="/payments" class="link text-sm">All payments</a>
+    </div>
+    {% if recent_payments %}
+    <div class="table-wrap mt-3">
+      <table class="table">
+        <thead><tr><th>ID</th><th>Member</th><th>Date</th><th class="text-right">Amount</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for p in recent_payments %}
+          <tr>
+            <td class="text-slate-500">{{ p.payment_id }}</td>
+            <td><a class="link" href="/members/{{ p.member_id }}">{{ p.member_id }}</a></td>
+            <td>{{ p.paid_on|nice_date }}</td>
+            <td class="text-right font-medium">{{ p.amount|money }}</td>
+            <td>{{ status_badge(p.status) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}{{ empty("No payments yet.") }}{% endif %}
+  </section>
+
+  <section class="card p-5">
+    <div class="flex items-center justify-between">
+      <h2 class="section-title">Today's visits</h2>
+      <a href="/attendance" class="link text-sm">Attendance</a>
+    </div>
+    {% if today_visits %}
+    <ul class="mt-3 divide-y divide-slate-100 text-sm">
+      {% for v in today_visits %}
+      <li class="flex items-center justify-between py-2">
+        <a href="/members/{{ v.member_id }}" class="link">{{ v.member_id }}</a>
+        <span class="text-slate-500">{{ v.check_in.strftime('%H:%M') }}{% if v.check_out %} – {{ v.check_out.strftime('%H:%M') }}{% else %} {{ status_badge("in gym") }}{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="mt-3 text-sm text-slate-500">No check-ins yet today.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

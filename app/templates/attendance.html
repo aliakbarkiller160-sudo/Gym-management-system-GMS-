@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, status_badge, empty with context %}
+{% block title %}Attendance{% endblock %}
+{% block subheading %}<p class="text-sm text-slate-500">{{ selected|nice_date }}{% if is_today %} (today){% endif %}</p>{% endblock %}
+{% block actions %}
+<form method="get" class="flex items-center gap-2" data-autosubmit>
+  <input type="date" name="day" value="{{ selected.isoformat() }}" max="{{ today.isoformat() }}" class="input">
+  {% if not is_today %}<a href="/attendance" class="btn-secondary">Today</a>{% endif %}
+</form>
+{% endblock %}
+{% block content %}
+{% if is_today %}
+<form method="post" action="/attendance/check-in" class="card mb-6 flex flex-wrap items-end gap-3 p-5">
+  {{ csrf() }}
+  <label class="min-w-[14rem] flex-1">
+    <span class="mb-1 block text-sm font-medium text-slate-700">Check in a member</span>
+    <input name="member_id" placeholder="Member ID, e.g. M-1" required class="input" autofocus list="member-ids">
+    <datalist id="member-ids">
+      {% for id, m in members.items() %}<option value="{{ id }}">{{ m.name }}</option>{% endfor %}
+    </datalist>
+  </label>
+  <button class="btn-primary">Check in</button>
+  <p class="w-full text-xs text-slate-500">Only members with an active membership can check in.</p>
+</form>
+{% endif %}
+
+{% if visits %}
+<div class="card table-wrap">
+  <table class="table">
+    <thead><tr><th>Member</th><th>Check-in</th><th>Check-out</th><th>Duration</th><th></th></tr></thead>
+    <tbody>
+      {% for v in visits %}
+      {% set m = members.get(v.member_id) %}
+      <tr>
+        <td><a href="/members/{{ v.member_id }}" class="link font-medium">{{ m.name if m else v.member_id }}</a> <span class="text-slate-400">{{ v.member_id }}</span></td>
+        <td>{{ v.check_in.strftime('%H:%M') }}</td>
+        <td>{{ v.check_out.strftime('%H:%M') if v.check_out else status_badge("in gym") }}</td>
+        <td>{{ (v.duration_minutes ~ " min") if v.duration_minutes is not none else "-" }}</td>
+        <td class="text-right">
+          {% if v.is_open %}
+          <form method="post" action="/attendance/{{ v.attendance_id }}/check-out">
+            {{ csrf() }}<input type="hidden" name="next" value="/attendance{{ '?day=' ~ selected.isoformat() if not is_today }}">
+            <button class="btn-secondary">Check out</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+{{ empty("No check-ins on this day.") }}
+{% endif %}
+{% endblock %}

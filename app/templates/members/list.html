@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, empty with context %}
+{% block title %}Members{% endblock %}
+{% block actions %}<a href="/members/new" class="btn-primary">+ New member</a>{% endblock %}
+{% block content %}
+<form method="get" class="card mb-4 flex flex-wrap items-end gap-3 p-4" data-autosubmit>
+  <label class="min-w-[14rem] flex-1">
+    <span class="mb-1 block text-sm font-medium text-slate-700">Search</span>
+    <input type="search" name="q" value="{{ q }}" placeholder="Name, phone or member ID" class="input" data-debounce>
+  </label>
+  <label>
+    <span class="mb-1 block text-sm font-medium text-slate-700">Status</span>
+    <select name="status" class="input">
+      <option value="">All</option>
+      {% for s in ["active", "expired", "inactive"] %}
+      <option value="{{ s }}" {% if s == status %}selected{% endif %}>{{ s|capitalize }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button class="btn-secondary">Filter</button>
+  {% if q or status %}<a href="/members" class="link text-sm">Clear</a>{% endif %}
+</form>
+
+{% if members %}
+<div class="card table-wrap">
+  <table class="table">
+    <thead><tr><th>ID</th><th>Name</th><th>Phone</th><th>Plan</th><th>Expires</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for m in members %}
+      {% set st = m.status_on(today) %}
+      <tr class="hover:bg-slate-50">
+        <td class="text-slate-500">{{ m.person_id }}</td>
+        <td><a href="/members/{{ m.person_id }}" class="link font-medium">{{ m.name }}</a></td>
+        <td>{{ m.phone }}</td>
+        <td>{{ m.plan.plan_name if m.plan else "-" }}</td>
+        <td>{{ m.expiry_date|nice_date }}</td>
+        <td>{{ status_badge(st) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="mt-2 text-sm text-slate-500">{{ members|length }} member{{ '' if members|length == 1 else 's' }}</p>
+{% else %}
+{{ empty("No members match your search." if q or status else "No members yet. Register the first one.") }}
+{% endif %}
+{% endblock %}

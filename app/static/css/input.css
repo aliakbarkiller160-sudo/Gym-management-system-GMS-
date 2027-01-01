@@ -1,0 +1,50 @@
+@import "tailwindcss";
+@source "../../templates";
+@source "../js";
+
+@layer components {
+  .card {
+    @apply rounded-xl bg-white shadow-sm ring-1 ring-slate-200;
+  }
+  .input {
+    @apply block w-full rounded-lg border-0 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm ring-1 ring-slate-300 ring-inset placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500 focus:outline-none;
+  }
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger {
+    @apply inline-flex shrink-0 cursor-pointer whitespace-nowrap items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium shadow-sm transition focus:ring-2 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-emerald-600 text-white hover:bg-emerald-700 focus:ring-emerald-500;
+  }
+  .btn-secondary {
+    @apply bg-white text-slate-700 ring-1 ring-slate-300 ring-inset hover:bg-slate-50 focus:ring-slate-400;
+  }
+  .btn-danger {
+    @apply bg-white text-rose-700 ring-1 ring-rose-300 ring-inset hover:bg-rose-50 focus:ring-rose-400;
+  }
+  .link {
+    @apply cursor-pointer text-emerald-700 hover:text-emerald-900 hover:underline;
+  }
+  .section-title {
+    @apply text-base font-semibold text-slate-900;
+  }
+  .table-wrap {
+    @apply overflow-x-auto;
+  }
+  .table {
+    @apply min-w-full divide-y divide-slate-200 text-sm;
+  }
+  .table th {
+    @apply px-4 py-3 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase;
+  }
+  .table td {
+    @apply px-4 py-3 whitespace-nowrap;
+  }
+  .table tbody {
+    @apply divide-y divide-slate-100;
+  }
+  .table tfoot {
+    @apply border-t border-slate-200 bg-slate-50;
+  }
+}
